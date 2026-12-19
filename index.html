@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CyberNeonPine3D · 赛博全息霓虹圣诞树</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #04080a; user-select: none;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #gl:active { cursor: grabbing; }
+
+  #hud-title {
+    position: fixed; left: 5.2%; top: 44%; transform: translateY(-50%);
+    z-index: 12; pointer-events: none; opacity: 0;
+  }
+  .ht-code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: clamp(12px, 0.85vw, 15px); letter-spacing: 0.28em;
+    color: #34ffa8; margin-bottom: 14px;
+    text-shadow: 0 0 14px rgba(52, 255, 168, 0.55);
+  }
+  .ht-l1 {
+    font-size: clamp(46px, 4.4vw, 84px); font-weight: 800; line-height: 1.12;
+    color: #ffffff; letter-spacing: 0.08em; margin-bottom: 10px;
+    text-shadow: 0 0 28px rgba(52, 255, 168, 0.25);
+  }
+  .ht-l2 {
+    display: inline-block; padding: 4px 18px 8px;
+    font-size: clamp(44px, 4.2vw, 80px); font-weight: 900; line-height: 1.12;
+    background: #b4f74a; color: #08110e; letter-spacing: 0.08em;
+    box-shadow: 0 0 32px rgba(180, 247, 74, 0.45);
+  }
+  .ht-meta {
+    margin-top: 22px; font-family: Consolas, monospace;
+    font-size: 13px; letter-spacing: 0.24em; color: rgba(186, 230, 215, 0.72);
+  }
+  #hud-foot {
+    position: fixed; left: 5.2%; bottom: 4.2%; z-index: 12; pointer-events: none;
+    font-family: Consolas, monospace; font-size: 11px; letter-spacing: 0.28em;
+    color: rgba(180, 247, 74, 0.52); opacity: 0;
+  }
+
+  #dock {
+    position: fixed; right: 26px; bottom: 26px; z-index: 20;
+    display: flex; gap: 10px; opacity: 0.44; transition: opacity 0.25s;
+  }
+  #dock:hover { opacity: 1; }
+  .btn {
+    padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    background: rgba(6, 16, 14, 0.84); backdrop-filter: blur(10px);
+    border: 1px solid rgba(180, 247, 74, 0.45); color: #d8ffdf;
+    font-size: 13px; font-family: "Microsoft YaHei", sans-serif; transition: all 0.18s;
+  }
+  .btn:hover, .btn.active {
+    background: rgba(180, 247, 74, 0.20); border-color: #b4f74a; color: #fff;
+  }
+  #modal {
+    position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
+    background: rgba(3, 8, 8, 0.76); backdrop-filter: blur(8px);
+  }
+  #modal.open { display: flex; }
+  .card {
+    width: 380px; padding: 24px; border-radius: 14px;
+    background: #081211; border: 1px solid rgba(180, 247, 74, 0.45); color: #e2ffe8;
+  }
+  .card h3 { font-size: 16px; color: #b4f74a; margin-bottom: 14px; }
+  .fld { margin-bottom: 12px; }
+  .fld label { display: block; font-size: 12px; color: #8db5a4; margin-bottom: 4px; }
+  .fld input {
+    width: 100%; padding: 9px 11px; border-radius: 8px; outline: none;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(180,247,74,0.25); color: #fff;
+  }
+  .acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud-title">
+  <div class="ht-code">// HOLOGRAM PINE · 2026</div>
+  <div class="ht-l1" id="txt-l1">岁末星河</div>
+  <div class="ht-l2" id="txt-l2">平安喜乐</div>
+  <div class="ht-meta" id="txt-sub">26-LAYER ARCHITECTURAL HOLOGRAM</div>
+</div>
+<div id="hud-foot">CYBER NEON PINE 3D · WEBGL2 HOLOGRAPHIC ENGINE</div>
+
+<div id="dock">
+  <button class="btn active" id="btn-pal">◈ 电光翡翠</button>
+  <button class="btn" id="btn-scan">⚡ 激光重扫</button>
+  <button class="btn" id="btn-edit">✎ 改标语</button>
+  <button class="btn" id="btn-bgm">♫ 导入BGM</button>
+  <button class="btn" id="btn-replay">↻ 重播开场</button>
+</div>
+<input type="file" id="bgm-in" accept="audio/*" style="display:none" />
+<audio id="bgm-au" loop></audio>
+
+<div id="modal">
+  <div class="card">
+    <h3>定制全息圣诞树标语</h3>
+    <div class="fld"><label>第一行</label><input id="in-l1" value="岁末星河" maxlength="10" /></div>
+    <div class="fld"><label>高亮第二行</label><input id="in-l2" value="平安喜乐" maxlength="10" /></div>
+    <div class="fld"><label>英文副标</label><input id="in-sub" value="26-LAYER ARCHITECTURAL HOLOGRAM" maxlength="34" /></div>
+    <div class="acts">
+      <button class="btn" id="btn-cancel">取消</button>
+      <button class="btn active" id="btn-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script>
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const VIDEO_MODE = params.get('video') === '1';
+  if (VIDEO_MODE) document.getElementById('dock').style.display = 'none';
+  if (params.get('l1')) document.getElementById('txt-l1').textContent = params.get('l1');
+  if (params.get('l2')) document.getElementById('txt-l2').textContent = params.get('l2');
+  if (params.get('sub')) document.getElementById('txt-sub').textContent = params.get('sub');
+
+  let seed = 20261220;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const easeOutBack = (x) => { const t = clamp(x, 0, 1), c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+
+  const canvas = document.getElementById('gl');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: VIDEO_MODE });
+  let W0 = window.innerWidth, H0 = window.innerHeight;
+  renderer.setPixelRatio(VIDEO_MODE ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(W0, H0);
+  renderer.setClearColor(0x04080b, 1);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(44, W0 / H0, 0.1, 220);
+
+  // ==================== MULTI-PASS NEON GLOW BLOOM POST-FX ====================
+  const rtType = renderer.capabilities.isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const makeRT = (w, h) => new THREE.WebGLRenderTarget(Math.max(16, w), Math.max(16, h), {
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: rtType,
+  });
+  let rtScene = makeRT(W0, H0);
+  let rtB1a = makeRT(W0 >> 1, H0 >> 1), rtB1b = makeRT(W0 >> 1, H0 >> 1);
+  let rtB2a = makeRT(W0 >> 2, H0 >> 2), rtB2b = makeRT(W0 >> 2, H0 >> 2);
+  const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const qGeo = new THREE.PlaneGeometry(2, 2);
+  const vSh = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+  const mBright = new THREE.ShaderMaterial({
+    uniforms: { tIn: { value: null } }, vertexShader: vSh,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tIn; void main(){ vec3 c=texture2D(tIn,vUv).rgb; float b=max(c.r,max(c.g,c.b)); gl_FragColor=vec4(c*smoothstep(0.32,0.82,b),1.0); }`,
+  });
+  const mBlur = new THREE.ShaderMaterial({
+    uniforms: { tIn: { value: null }, uDir: { value: new THREE.Vector2(1/960, 0) } }, vertexShader: vSh,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uDir; void main(){ vec3 s=texture2D(tIn,vUv).rgb*0.227027; s+=texture2D(tIn,vUv+uDir*1.3846).rgb*0.316216; s+=texture2D(tIn,vUv-uDir*1.3846).rgb*0.316216; s+=texture2D(tIn,vUv+uDir*3.2308).rgb*0.07027; s+=texture2D(tIn,vUv-uDir*3.2308).rgb*0.07027; gl_FragColor=vec4(s,1.0); }`,
+  });
+  const mComp = new THREE.ShaderMaterial({
+    uniforms: { tScene: { value: null }, tB1: { value: null }, tB2: { value: null } }, vertexShader: vSh,
+    fragmentShader: `
+      varying vec2 vUv; uniform sampler2D tScene, tB1, tB2;
+      vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+      void main(){
+        vec3 col = texture2D(tScene,vUv).rgb + texture2D(tB1,vUv).rgb*0.62 + texture2D(tB2,vUv).rgb*0.88;
+        col = aces(col * 1.12);
+        vec2 q = vUv - 0.5;
+        col *= 1.0 - dot(q,q)*0.28;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const pQuad = new THREE.Mesh(qGeo, mBright);
+  postScene.add(pQuad);
+
+  function renderGlow() {
+    renderer.setRenderTarget(rtScene); renderer.clear(); renderer.render(scene, camera);
+    pQuad.material = mBright; mBright.uniforms.tIn.value = rtScene.texture;
+    renderer.setRenderTarget(rtB1a); renderer.render(postScene, postCam);
+    pQuad.material = mBlur;
+    mBlur.uniforms.tIn.value = rtB1a.texture; mBlur.uniforms.uDir.value.set(1.4/rtB1a.width, 0);
+    renderer.setRenderTarget(rtB1b); renderer.render(postScene, postCam);
+    mBlur.uniforms.tIn.value = rtB1b.texture; mBlur.uniforms.uDir.value.set(0, 1.4/rtB1a.height);
+    renderer.setRenderTarget(rtB1a); renderer.render(postScene, postCam);
+    mBlur.uniforms.tIn.value = rtB1a.texture; mBlur.uniforms.uDir.value.set(2.4/rtB2a.width, 0);
+    renderer.setRenderTarget(rtB2b); renderer.render(postScene, postCam);
+    mBlur.uniforms.tIn.value = rtB2b.texture; mBlur.uniforms.uDir.value.set(0, 2.4/rtB2a.height);
+    renderer.setRenderTarget(rtB2a); renderer.render(postScene, postCam);
+    pQuad.material = mComp; mComp.uniforms.tScene.value = rtScene.texture; mComp.uniforms.tB1.value = rtB1a.texture; mComp.uniforms.tB2.value = rtB2a.texture;
+    renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  }
+
+  // ==================== CYBER PERSPECTIVE RADAR GRID FLOOR ====================
+  const floorGeo = new THREE.PlaneGeometry(110, 110);
+  const floorMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    extensions: { derivatives: true },
+    uniforms: { uTime: { value: 0 }, uBoot: { value: 0 }, uSonarR: { value: -5.0 }, uCyan: { value: 0 } },
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `
+      varying vec3 vW; uniform float uTime, uBoot, uSonarR, uCyan;
+      void main() {
+        float r = length(vW.xz);
+        float maxR = 46.0 * uBoot;
+        float bootMask = smoothstep(maxR + 2.0, maxR - 4.0, r);
+        vec2 g = abs(fract(vW.xz * 0.5 - 0.5) - 0.5) / max(vec2(0.001), fwidth(vW.xz * 0.5));
+        float grid = 1.0 - min(min(g.x, g.y), 1.0);
+        vec2 gm = abs(fract(vW.xz * 0.1 - 0.5) - 0.5) / max(vec2(0.001), fwidth(vW.xz * 0.1));
+        float major = 1.0 - min(min(gm.x, gm.y), 1.0);
+        float ring1 = exp(-pow((r - 5.6) * 5.0, 2.0));
+        float ring2 = exp(-pow((r - 8.4) * 4.0, 2.0));
+        float sonar = exp(-pow((r - uSonarR) * 1.1, 2.0)) * step(0.1, uSonarR);
+        float distFade = exp(-r * 0.055);
+
+        vec3 cMain = mix(vec3(0.08, 0.88, 0.54), vec3(0.10, 0.80, 1.00), uCyan);
+        vec3 cHi   = mix(vec3(0.71, 0.97, 0.29), vec3(0.55, 0.95, 1.00), uCyan);
+        vec3 col = cMain * (grid * 0.34 + major * 0.55) + cHi * (ring1 * 1.4 + ring2 * 0.9 + sonar * 2.2);
+        float a = clamp((grid * 0.40 + major * 0.65 + ring1 + ring2 + sonar * 1.5) * distFade * bootMask, 0.0, 1.0);
+        gl_FragColor = vec4(col * distFade * bootMask, a);
+      }
+    `,
+  });
+  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.rotation.x = -Math.PI / 2; floorMesh.position.y = 0;
+  scene.add(floorMesh);
+
+  // ==================== HOLOGRAPHIC PROJECTOR DAIS + 3 VERTICAL LASER PILLARS ====================
+  const treeRoot = new THREE.Group();
+  scene.add(treeRoot);
+
+  const daisGroup = new THREE.Group();
+  treeRoot.add(daisGroup);
+  const daisMat = new THREE.MeshBasicMaterial({ color: 0x0a1c17 });
+  const daisWireMat = new THREE.LineBasicMaterial({ color: 0x34ffa8, transparent: true, opacity: 0.9 });
+  const daisCyl = new THREE.CylinderGeometry(5.2, 5.8, 0.42, 12);
+  const daisMesh = new THREE.Mesh(daisCyl, daisMat);
+  daisMesh.position.y = 0.21; daisGroup.add(daisMesh);
+  const daisEdges = new THREE.LineSegments(new THREE.EdgesGeometry(daisCyl), daisWireMat);
+  daisEdges.position.y = 0.21; daisGroup.add(daisEdges);
+
+  const limeRingMat = new THREE.MeshBasicMaterial({ color: 0xb4f74a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
+  const daisGlowRing = new THREE.Mesh(new THREE.TorusGeometry(5.35, 0.055, 10, 72), limeRingMat);
+  daisGlowRing.rotation.x = Math.PI / 2; daisGlowRing.position.y = 0.42; daisGroup.add(daisGlowRing);
+
+  // Central holographic energy core pillar
+  const coreBeamMat = new THREE.MeshBasicMaterial({ color: 0x34ffa8, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const coreBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.85, 12.2, 16, 1, true), coreBeamMat);
+  coreBeam.position.y = 6.3;
+  treeRoot.add(coreBeam);
+
+  // ==================== 26 ARCHITECTURAL FACETED HOLOGRAPHIC PINE TIERS ====================
+  const TIERS = 26;
+  const BASE_Y = 0.72;
+  const TREE_H = 11.15;
+  const tierObjs = [];
+
+  function makeStarFrondGeo(rOuter, rInner, height, points) {
+    // Pleated star-shaped faceted architectural pine crown!
+    const pos = [], idx = [];
+    const ringPts = points * 2;
+    // Top center apex of tier skirt + top narrow ring + bottom jagged star ring
+    const rTop = rOuter * 0.42;
+    for (let i = 0; i < ringPts; i++) {
+      const a = (i / ringPts) * Math.PI * 2;
+      const rB = (i % 2 === 0) ? rOuter : rInner;
+      const rT = (i % 2 === 0) ? rTop : rTop * 0.72;
+      pos.push(Math.cos(a) * rT, height, Math.sin(a) * rT);
+      pos.push(Math.cos(a) * rB, 0, Math.sin(a) * rB);
+    }
+    for (let i = 0; i < ringPts; i++) {
+      const n = (i + 1) % ringPts;
+      const t0 = i * 2, b0 = i * 2 + 1, t1 = n * 2, b1 = n * 2 + 1;
+      idx.push(t0, b0, b1, t0, b1, t1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  for (let i = 0; i < TIERS; i++) {
+    const u = i / (TIERS - 1);
+    const rOut = 4.95 * Math.pow(1.0 - u * 0.94, 1.06) + 0.28;
+    const rIn = rOut * (0.64 + 0.08 * (i % 2));
+    const h = 0.62 * (1.0 - u * 0.42) + 0.24;
+    const pts = Math.max(6, Math.round(12 - u * 5));
+    const y = BASE_Y + u * TREE_H;
+
+    const geo = makeStarFrondGeo(rOut, rIn, h, pts);
+    const isAccent = (i % 4 === 0);
+    const faceCol = isAccent ? 0x164a36 : 0x0b3328;
+    const wireCol = isAccent ? 0xb4f74a : (i % 2 === 0 ? 0x34ffa8 : 0x22d3ee);
+
+    const faceMat = new THREE.MeshBasicMaterial({
+      color: faceCol, transparent: true, opacity: 0.42,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const wireMat = new THREE.LineBasicMaterial({
+      color: wireCol, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending,
+    });
+    const grp = new THREE.Group();
+    const mesh = new THREE.Mesh(geo, faceMat);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 12), wireMat);
+    grp.add(mesh, edges);
+
+    // Corner glowing neon vertices on outer tips
+    const tipGeo = new THREE.OctahedronGeometry(0.065 + (1 - u) * 0.04, 0);
+    const tipMat = new THREE.MeshBasicMaterial({ color: isAccent ? 0xb4f74a : 0x80ffdb });
+    for (let k = 0; k < pts; k++) {
+      const a = (k / pts) * Math.PI * 2;
+      const node = new THREE.Mesh(tipGeo, tipMat);
+      node.position.set(Math.cos(a) * rOut, 0, Math.sin(a) * rOut);
+      grp.add(node);
+    }
+
+    grp.position.y = y;
+    grp.userData = { u, baseRot: i * 0.34, faceMat, wireMat, tipMat, isAccent, wireColOrig: wireCol };
+    grp.scale.setScalar(0.0001);
+    treeRoot.add(grp);
+    tierObjs.push(grp);
+  }
+
+  // ==================== HORIZONTAL LASER 3D-PRINT SCANNER RING ====================
+  const scanGroup = new THREE.Group();
+  const scanRingMat = new THREE.MeshBasicMaterial({ color: 0xb4f74a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const scanRing = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.055, 10, 72), scanRingMat);
+  scanRing.rotation.x = Math.PI / 2;
+  const scanDiscMat = new THREE.MeshBasicMaterial({ color: 0x34ffa8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  const scanDisc = new THREE.Mesh(new THREE.RingGeometry(0.2, 5.55, 48), scanDiscMat);
+  scanDisc.rotation.x = Math.PI / 2;
+  scanGroup.add(scanRing, scanDisc);
+  treeRoot.add(scanGroup);
+
+  // ==================== HUD TELEMETRY ORBITAL RINGS ====================
+  const hudRings = [];
+  const ringSpecs = [
+    { r: 6.1, y: 3.4, rx: 0.24, rz: -0.16, col: 0x22d3ee, spd: 0.42 },
+    { r: 4.5, y: 6.6, rx: -0.28, rz: 0.22, col: 0xb4f74a, spd: -0.58 },
+    { r: 2.9, y: 9.6, rx: 0.32, rz: 0.18, col: 0x34ffa8, spd: 0.72 },
+  ];
+  for (const sp of ringSpecs) {
+    const g = new THREE.Group();
+    g.position.y = sp.y;
+    g.rotation.set(sp.rx, 0, sp.rz);
+    const mat = new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
+    const arc1 = new THREE.Mesh(new THREE.TorusGeometry(sp.r, 0.028, 8, 64, Math.PI * 0.78), mat);
+    arc1.rotation.x = Math.PI / 2;
+    const arc2 = new THREE.Mesh(new THREE.TorusGeometry(sp.r, 0.028, 8, 64, Math.PI * 0.78), mat);
+    arc2.rotation.x = Math.PI / 2; arc2.rotation.z = Math.PI;
+    g.add(arc1, arc2);
+    // Tiny orbiting HUD marker cube
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), mat);
+    marker.position.set(sp.r, 0, 0);
+    g.add(marker);
+    treeRoot.add(g);
+    hudRings.push({ grp: g, mat, spd: sp.spd, colOrig: sp.col });
+  }
+
+  // ==================== HOLOGRAPHIC DUAL-CORE APEX STAR ====================
+  const apexGroup = new THREE.Group();
+  apexGroup.position.set(0, BASE_Y + TREE_H + 0.95, 0);
+  treeRoot.add(apexGroup);
+  const coreIcoGeo = new THREE.IcosahedronGeometry(0.55, 0);
+  const apexCoreMat = new THREE.MeshBasicMaterial({ color: 0xb4f74a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
+  const apexCore = new THREE.Mesh(coreIcoGeo, apexCoreMat);
+  const apexOuterGeo = new THREE.OctahedronGeometry(1.05, 0);
+  const apexOuterMat = new THREE.LineBasicMaterial({ color: 0x34ffa8, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending });
+  const apexOuter = new THREE.LineSegments(new THREE.EdgesGeometry(apexOuterGeo), apexOuterMat);
+  const apexReticleMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+  const apexReticle = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.03, 10, 64), apexReticleMat);
+  apexGroup.add(apexCore, apexOuter, apexReticle);
+
+  // ==================== RISING DIGITAL DATA PIXEL STREAM ====================
+  const PIX_N = 900;
+  const pxPos = new Float32Array(PIX_N * 3), pxMeta = new Float32Array(PIX_N * 3);
+  for (let i = 0; i < PIX_N; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = 1.6 + Math.pow(rand(), 0.7) * 14.0;
+    pxPos[i * 3] = Math.cos(a) * r;
+    pxPos[i * 3 + 1] = rand() * 16.0;
+    pxPos[i * 3 + 2] = Math.sin(a) * r;
+    pxMeta[i * 3] = 3.0 + rand() * 5.5;
+    pxMeta[i * 3 + 1] = 0.6 + rand() * 1.4;
+    pxMeta[i * 3 + 2] = rand() * 6.28;
+  }
+  const pixGeo = new THREE.BufferGeometry();
+  pixGeo.setAttribute('position', new THREE.BufferAttribute(pxPos, 3));
+  pixGeo.setAttribute('aMeta', new THREE.BufferAttribute(pxMeta, 3));
+  const pixMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uCyan: { value: 0 }, uScale: { value: H0 / 1080.0 } },
+    vertexShader: `
+      attribute vec3 aMeta; uniform float uTime, uAlpha, uScale;
+      varying float vA, vSel;
+      void main() {
+        vec3 p = position;
+        p.y = mod(p.y + uTime * aMeta.y, 16.0);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        vSel = fract(aMeta.z * 3.17);
+        vA = uAlpha * smoothstep(0.0, 2.0, p.y) * smoothstep(15.5, 12.5, p.y) * (0.55 + 0.45 * sin(uTime * 5.0 + aMeta.z));
+        gl_PointSize = clamp(aMeta.x * (24.0 / max(3.0, -mv.z)) * uScale, 2.0, 12.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uCyan; varying float vA, vSel;
+      void main() {
+        // Crisp square digital pixel!
+        vec2 q = abs(gl_PointCoord - 0.5);
+        if (max(q.x, q.y) > 0.42) discard;
+        vec3 c1 = mix(vec3(0.71, 0.97, 0.29), vec3(0.18, 0.85, 1.0), uCyan);
+        vec3 c2 = vec3(0.20, 1.00, 0.66);
+        vec3 col = vSel > 0.55 ? c1 : c2;
+        gl_FragColor = vec4(col * vA, vA);
+      }
+    `,
+  });
+  scene.add(new THREE.Points(pixGeo, pixMat));
+
+  // ==================== INTERACTION & ANIMATION ====================
+  let cyanMode = false, rescanT0 = -10, dragYaw = 0, dragPitch = 0, dragZoom = 1.0;
+  let isDrag = false, lx = 0, ly = 0, lastT = 0;
+  if (!VIDEO_MODE) {
+    canvas.addEventListener('pointerdown', (e) => { isDrag = true; lx = e.clientX; ly = e.clientY; });
+    window.addEventListener('pointerup', () => { isDrag = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDrag) return;
+      dragYaw += (e.clientX - lx) * 0.0055;
+      dragPitch = clamp(dragPitch + (e.clientY - ly) * 0.004, -0.3, 0.38);
+      lx = e.clientX; ly = e.clientY;
+    });
+    canvas.addEventListener('wheel', (e) => { dragZoom = clamp(dragZoom + e.deltaY * 0.0008, 0.72, 1.45); }, { passive: true });
+  }
+
+  const titleEl = document.getElementById('hud-title');
+  const footEl = document.getElementById('hud-foot');
+
+  function setVideoTime(t) {
+    lastT = t;
+    const cyFlag = cyanMode ? 1.0 : 0.0;
+    floorMat.uniforms.uTime.value = t;
+    floorMat.uniforms.uBoot.value = easeOutCubic(t / 2.2);
+    floorMat.uniforms.uCyan.value = cyFlag;
+    pixMat.uniforms.uTime.value = t;
+    pixMat.uniforms.uAlpha.value = smoothstep(1.8, 4.2, t) * 0.85;
+    pixMat.uniforms.uCyan.value = cyFlag;
+
+    // Ground sonar pulse waves at 1.4s, 8.8s, 14.0s, 19.6s!
+    let sonar = -5.0;
+    for (const st of [1.4, 8.8, 14.0, 19.6, 23.2]) {
+      if (t >= st && t < st + 3.2) { sonar = ((t - st) / 3.2) * 34.0; break; }
+    }
+    floorMat.uniforms.uSonarR.value = sonar;
+
+    // Dais boot-up
+    const dBoot = easeOutBack(t / 1.4);
+    daisGroup.scale.setScalar(Math.max(0.001, dBoot));
+    coreBeamMat.opacity = smoothstep(1.2, 2.2, t) * (0.28 + 0.08 * Math.sin(t * 6.0));
+
+    // Bottom-to-top 3D laser print scan (2.0s -> 8.5s)
+    const scanP = clamp((t - 2.0) / 6.5, 0, 1);
+    const rescanP = (t - rescanT0 >= 0 && t - rescanT0 < 2.2) ? (t - rescanT0) / 2.2 : -1;
+    const activeScan = rescanP >= 0 ? rescanP : (scanP > 0 && scanP < 1 ? scanP : -1);
+    if (activeScan >= 0) {
+      scanGroup.visible = true;
+      const sy = BASE_Y + activeScan * TREE_H;
+      const sr = (5.4 * Math.pow(1.0 - activeScan * 0.88, 0.9) + 0.65) / 5.6;
+      scanGroup.position.y = sy;
+      scanGroup.scale.set(sr, 1, sr);
+      scanRingMat.opacity = 0.95;
+      scanDiscMat.opacity = 0.22;
+    } else {
+      scanGroup.visible = false;
+    }
+
+    // 26 architectural pine tiers snap-lock into place as scanner passes!
+    treeRoot.rotation.y = t * 0.20 + (VIDEO_MODE ? 0 : dragYaw);
+    for (let i = 0; i < TIERS; i++) {
+      const grp = tierObjs[i];
+      const ud = grp.userData;
+      const appear = (scanP - ud.u * 0.94) / 0.12;
+      const sc = appear > 0 ? easeOutBack(appear) : 0.0001;
+      grp.scale.set(Math.max(0.0001, sc), Math.max(0.0001, clamp(appear, 0.0001, 1)), Math.max(0.0001, sc));
+      const snapTwist = (1.0 - clamp(appear, 0, 1)) * 1.1;
+      grp.rotation.y = ud.baseRot + snapTwist + Math.sin(t * 0.6 + i * 0.3) * 0.06;
+      // Pulse highlight when scan wave passes!
+      const hit = activeScan >= 0 ? Math.exp(-Math.pow((ud.u - activeScan) * 14.0, 2.0)) : 0.0;
+      ud.faceMat.opacity = 0.36 + hit * 0.52;
+    }
+
+    // HUD orbital rings fade in as scan passes their heights
+    for (let k = 0; k < hudRings.length; k++) {
+      const hr = hudRings[k];
+      const op = smoothstep(3.8 + k * 1.4, 5.2 + k * 1.4, t);
+      hr.mat.opacity = op * 0.78;
+      hr.grp.rotation.y = t * hr.spd;
+    }
+
+    // Dual-core Apex Star ignition (8.4s -> 9.6s)
+    const apP = easeOutBack((t - 8.4) / 0.95);
+    apexGroup.visible = t > 8.35;
+    apexGroup.scale.setScalar(Math.max(0.001, apP));
+    apexCore.rotation.set(t * 1.1, t * 1.5, 0);
+    apexOuter.rotation.set(-t * 0.8, -t * 1.1, t * 0.5);
+    apexReticle.rotation.set(Math.PI / 2 + Math.sin(t * 1.4) * 0.4, t * 0.9, 0);
+
+    // ==================== SCI-FI ARCHITECTURAL CAMERA CHOREOGRAPHY ====================
+    let cx = 0, cy = 2.0, cz = 18.0, lx0 = 0, ly0 = 4.0;
+    if (t < 2.2) {
+      // Dramatic low push-in across glowing neon radar grid
+      const u = easeOutCubic(t / 2.2);
+      cx = lerp(5.0, 0.0, u); cy = lerp(1.6, 2.6, u); cz = lerp(22.0, 14.5, u);
+      ly0 = lerp(0.8, 1.8, u);
+    } else if (t < 8.6) {
+      // Vertical holographic elevator ride tracking laser scan plane!
+      const u = (t - 2.2) / 6.4;
+      const ang = lerp(0.0, -1.15, u);
+      const rad = lerp(14.5, 12.2, smoothstep(0.0, 0.9, u));
+      cx = Math.sin(ang) * rad; cz = Math.cos(ang) * rad;
+      cy = lerp(2.6, 12.4, u);
+      ly0 = lerp(1.8, 11.4, u);
+    } else if (t < 12.2) {
+      // Dramatic diagonal wide reveal
+      const u = smoothstep(8.6, 12.2, t);
+      const ang = lerp(-1.15, -0.14, u);
+      const rad = lerp(12.2, 22.4, u);
+      cx = Math.sin(ang) * rad; cz = Math.cos(ang) * rad;
+      cy = lerp(12.4, 6.2, u);
+      ly0 = lerp(11.4, 6.1, u);
+    } else {
+      // Tree framed RIGHT, Swiss-Geek Neon HUD typography LEFT!
+      const u = smoothstep(12.2, 14.2, t);
+      const orbit = -0.14 + Math.sin((t - 12.2) * 0.24) * 0.08;
+      const rad = 22.4 * (VIDEO_MODE ? 1.0 : dragZoom);
+      cx = Math.sin(orbit) * rad; cz = Math.cos(orbit) * rad;
+      cy = 6.2 + (VIDEO_MODE ? 0 : dragPitch * 8.0);
+      lx0 = lerp(0.0, -3.25, u);
+      ly0 = 6.1;
+    }
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(lx0, ly0, 0);
+
+    const tp = smoothstep(12.8, 14.3, t);
+    titleEl.style.opacity = tp.toFixed(4);
+    titleEl.style.transform = `translateY(${(-50 + (1 - tp) * 4).toFixed(2)}%)`;
+    footEl.style.opacity = smoothstep(13.4, 14.8, t).toFixed(4);
+
+    renderGlow();
+  }
+
+  window.setVideoTime = setVideoTime;
+
+  window.addEventListener('resize', () => {
+    if (VIDEO_MODE) return;
+    W0 = window.innerWidth; H0 = window.innerHeight;
+    renderer.setSize(W0, H0);
+    camera.aspect = W0 / H0; camera.updateProjectionMatrix();
+    pixMat.uniforms.uScale.value = H0 / 1080.0;
+    [rtScene, rtB1a, rtB1b, rtB2a, rtB2b].forEach(r => r.dispose());
+    rtScene = makeRT(W0, H0);
+    rtB1a = makeRT(W0>>1, H0>>1); rtB1b = makeRT(W0>>1, H0>>1);
+    rtB2a = makeRT(W0>>2, H0>>2); rtB2b = makeRT(W0>>2, H0>>2);
+  });
+
+  if (VIDEO_MODE) {
+    setVideoTime(0.0);
+  } else {
+    let t0 = performance.now();
+    document.getElementById('btn-pal').onclick = (e) => {
+      cyanMode = !cyanMode;
+      e.target.textContent = cyanMode ? '◈ 冰青赛博' : '◈ 电光翡翠';
+      for (const grp of tierObjs) {
+        const ud = grp.userData;
+        ud.wireMat.color.setHex(cyanMode ? (ud.isAccent ? 0x38bdf8 : 0x22d3ee) : ud.wireColOrig);
+      }
+    };
+    document.getElementById('btn-scan').onclick = () => { rescanT0 = lastT; };
+    document.getElementById('btn-replay').onclick = () => { dragYaw = 0; dragPitch = 0; dragZoom = 1.0; t0 = performance.now(); };
+    const modal = document.getElementById('modal');
+    document.getElementById('btn-edit').onclick = () => modal.classList.add('open');
+    document.getElementById('btn-cancel').onclick = () => modal.classList.remove('open');
+    document.getElementById('btn-save').onclick = () => {
+      document.getElementById('txt-l1').textContent = document.getElementById('in-l1').value.trim() || '岁末星河';
+      document.getElementById('txt-l2').textContent = document.getElementById('in-l2').value.trim() || '平安喜乐';
+      document.getElementById('txt-sub').textContent = document.getElementById('in-sub').value.trim() || '26-LAYER ARCHITECTURAL HOLOGRAM';
+      modal.classList.remove('open');
+    };
+    const bgmIn = document.getElementById('bgm-in'), bgmAu = document.getElementById('bgm-au'), bgmBtn = document.getElementById('btn-bgm');
+    bgmBtn.onclick = () => {
+      if (bgmAu.src && !bgmAu.paused) { bgmAu.pause(); bgmBtn.textContent = '♫ 播放BGM'; }
+      else if (bgmAu.src) { bgmAu.play(); bgmBtn.textContent = '❚❚ 暂停BGM'; }
+      else bgmIn.click();
+    };
+    bgmIn.onchange = (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      bgmAu.src = URL.createObjectURL(f); bgmAu.play(); bgmBtn.textContent = '❚❚ 暂停BGM';
+    };
+    const loop = (now) => { setVideoTime((now - t0) / 1000.0); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
